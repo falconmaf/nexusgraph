@@ -161,7 +161,16 @@ const executeNodeLogic = async (
 
   // Check if this is a Python Node (by category or type)
   if (def.category === 'builtins' || def.type.startsWith('python.') || def.category.startsWith('numpy') || def.category.startsWith('pandas')) {
-     const result = await executePythonCode(def.codeTemplate || '', { ...inputs, ...config });
+     
+     // Ensure all defined inputs are present, defaulting to null to avoid NameError
+     const pythonInputs = { ...inputs, ...config };
+     def.inputs.forEach(input => {
+        if (!(input.id in pythonInputs)) {
+           pythonInputs[input.id] = null;
+        }
+     });
+
+     const result = await executePythonCode(def.codeTemplate || '', pythonInputs);
      
      if (def.outputs.length === 1) {
         return { [def.outputs[0].id]: result };

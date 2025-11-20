@@ -94,7 +94,7 @@ def inspect_module(module, namespace):
                 "type": full_name,
                 "label": name,
                 "category": namespace,
-                "description": (obj.__doc__ or "No description")[:100],
+                "description": (obj.__doc__ or "No description"),
                 "inputs": inputs,
                 "outputs": [{"id": "out", "label": "Result", "type": "any"}],
                 "codeTemplate": f"return {full_name}({', '.join([i['id'] for i in inputs])})"
@@ -126,6 +126,14 @@ export const executePythonCode = async (code: string, inputs: any) => {
   
   const wrappedCode = `
 def __execution_wrapper__(inputs):
+    import js
+    # Mock input() to use browser prompt
+    def input(prompt=""):
+        p = prompt if prompt is not None else ""
+        print(f"[Input Prompt]: {p}")
+        val = js.prompt(p)
+        return str(val) if val is not None else ""
+
     ${Object.keys(inputs).map(k => `${k} = inputs.get("${k}")`).join('\n    ')}
     ${code}
 

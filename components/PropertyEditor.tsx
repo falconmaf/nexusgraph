@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../store';
 import { NodeType } from '../types';
-import { Settings2, AlertCircle, Code } from 'lucide-react';
+import { Settings2, AlertCircle, Code, BookOpen } from 'lucide-react';
 
 const PropertyEditor: React.FC = () => {
   const { currentScopeId, graphs, updateNodeData } = useStore();
@@ -77,6 +77,21 @@ const PropertyEditor: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Documentation / Description */}
+        {!isRuntime && data.definition?.description && (
+           <div className="space-y-2 pt-4 border-t border-slate-800">
+              <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                 <BookOpen size={12} />
+                 Documentation
+              </h4>
+              <div className="bg-slate-800/30 p-3 rounded border border-slate-800/50">
+                 <p className="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed font-mono">
+                    {data.definition.description}
+                 </p>
+              </div>
+           </div>
+        )}
 
         {/* Dynamic Parameters */}
         {!isRuntime && data.definition?.parameters && data.definition.parameters.length > 0 && (

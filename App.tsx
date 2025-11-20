@@ -11,7 +11,9 @@ import ReactFlow, {
   Edge,
   MiniMap,
   BackgroundVariant,
-  Panel
+  Panel,
+  OnConnectStart,
+  OnConnectEnd
 } from 'reactflow';
 import { useStore } from './store';
 import GenericNode from './components/GenericNode';
@@ -52,6 +54,7 @@ const EditorContent = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [reactFlowInstance, setReactFlowInstance] = useState<any>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [connectionStartParams, setConnectionStartParams] = useState<any>(null);
 
   const currentGraph = graphs[currentScopeId] || { nodes: [], edges: [] };
 
@@ -72,7 +75,25 @@ const EditorContent = () => {
 
   const onContextMenuClose = useCallback(() => {
     setContextMenu(null);
+    setConnectionStartParams(null);
   }, []);
+
+  const onConnectStart: OnConnectStart = useCallback((_, params) => {
+    setConnectionStartParams(params);
+  }, []);
+
+  const onConnectEnd: OnConnectEnd = useCallback(
+    (event) => {
+      const target = event.target as Element;
+      const targetIsPane = target.classList.contains('react-flow__pane');
+      
+      if (targetIsPane && connectionStartParams) {
+        const { clientX, clientY } = event as any; // Cast to any to access clientX/Y from Mouse/Touch event
+        setContextMenu({ x: clientX, y: clientY });
+      }
+    },
+    [connectionStartParams]
+  );
 
   const handleAddNodeFromMenu = useCallback((def: NodeDefinition, position: { x: number, y: number }) => {
     // If it's a special "Runtime" definition (we might add this to the palette for root)
@@ -110,8 +131,42 @@ const EditorContent = () => {
     };
 
     addNode(newNode);
+
+    // Auto-connect if dropped from a connection line
+    if (connectionStartParams) {
+       const { nodeId, handleId, handleType } = connectionStartParams;
+       
+       let sourceId = handleType === 'source' ? nodeId : newNode.id;
+       let targetId = handleType === 'source' ? newNode.id : nodeId;
+       let sourceHandle = handleType === 'source' ? handleId : null;
+       let targetHandle = handleType === 'target' ? handleId : null;
+
+       // Find compatible handle on the new node
+       if (handleType === 'source') {
+          // We need an input on the new node
+          if (def.inputs.length > 0) {
+             targetHandle = def.inputs[0].id;
+          }
+       } else {
+          // We need an output on the new node
+          if (def.outputs.length > 0) {
+             sourceHandle = def.outputs[0].id;
+          }
+       }
+
+       if (sourceId && targetId && sourceHandle && targetHandle) {
+          onConnect({
+             source: sourceId,
+             target: targetId,
+             sourceHandle,
+             targetHandle
+          });
+       }
+    }
+
     setContextMenu(null);
-  }, [addNode, reactFlowInstance]);
+    setConnectionStartParams(null);
+  }, [addNode, reactFlowInstance, connectionStartParams, onConnect]);
 
   const handleRun = async () => {
     const nodes = currentGraph.nodes;
@@ -203,6 +258,17 @@ const EditorContent = () => {
      activePalette = palettes[currentScopeId] || [];
   }
 
+  // Filter palette if dragging a connection
+  if (connectionStartParams) {
+     if (connectionStartParams.handleType === 'source') {
+        // Dragging from Output -> Show nodes with Inputs
+        activePalette = activePalette.filter(n => n.inputs.length > 0);
+     } else {
+        // Dragging from Input -> Show nodes with Outputs
+        activePalette = activePalette.filter(n => n.outputs.length > 0);
+     }
+  }
+
   return (
     <div className="flex h-screen w-screen bg-slate-950 text-slate-200 overflow-hidden font-sans">
       <Sidebar onOpenRuntimeModal={() => setIsModalOpen(true)} />
@@ -248,6 +314,8 @@ const EditorContent = () => {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onConnectStart={onConnectStart}
+            onConnectEnd={onConnectEnd}
             onNodeDoubleClick={onNodeDoubleClick}
             onPaneContextMenu={onPaneContextMenu}
             onInit={setReactFlowInstance}
